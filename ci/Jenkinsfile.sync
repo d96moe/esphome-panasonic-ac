@@ -22,7 +22,7 @@
 // =============================================================================
 
 pipeline {
-    agent { label 'built-in' }
+    agent { label 'untrusted' }
 
     triggers {
         cron('0 4 * * 1')  // Weekly Monday 04:00
@@ -37,7 +37,7 @@ pipeline {
     stages {
         stage('Sync master + feature branches') {
             steps {
-                withCredentials([string(credentialsId: 'github-token', variable: 'GH_TOKEN')]) {
+                withCredentials([string(credentialsId: 'gh-esphome-fork', variable: 'GH_TOKEN')]) {
                     sh '''
                         set -e
                         rm -rf repo
