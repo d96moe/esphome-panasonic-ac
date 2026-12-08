@@ -51,6 +51,7 @@ CONF_ANOMALY_SENSOR = "anomaly_sensor"
 CONF_HUMIDITY_SENSOR = "humidity_sensor"
 CONF_COIL_TEMPERATURE_SENSOR = "coil_temperature_sensor"
 CONF_HEAT_8_15_PRESET = "heat_8_15_preset"
+CONF_KEY_0x88 = "key_0x88"
 CONF_WLAN = "wlan"
 CONF_CNT = "cnt"
 
@@ -134,6 +135,11 @@ CONFIG_SCHEMA = cv.typed_schema(
         CONF_WLAN: SCHEMA.extend(
             {
                 cv.GenerateID(): cv.declare_id(PanasonicACWLAN),
+                # Opt-in: also poll undocumented key 0x88 and publish its raw value as hex.
+                cv.Optional(CONF_KEY_0x88): text_sensor.text_sensor_schema(
+                    icon="mdi:bit-array",
+                    entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+                ),
             }
         ),
         CONF_CNT: SCHEMA.extend(PANASONIC_CNT_SCHEMA).extend(
@@ -205,6 +211,10 @@ async def to_code(config):
             cg.add(var.set_error_description_text_sensor(desc_ts))
 
     cg.add(var.set_heat_8_15_preset_enabled(config[CONF_HEAT_8_15_PRESET]))
+
+    if CONF_KEY_0x88 in config:
+        ts = await text_sensor.new_text_sensor(config[CONF_KEY_0x88])
+        cg.add(var.set_key_0x88_text_sensor(ts))
 
     if CONF_ANOMALY_SENSOR in config:
         ts = await text_sensor.new_text_sensor(config[CONF_ANOMALY_SENSOR])

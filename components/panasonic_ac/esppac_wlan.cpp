@@ -245,7 +245,10 @@ void PanasonicACWLAN::control(const climate::ClimateCall &call) {
 void PanasonicACWLAN::handle_poll() {
   if (this->state_ == ACState::Ready && millis() - this->last_packet_sent_ > POLL_INTERVAL) {
     ESP_LOGV(TAG, "Polling AC");
-    send_command(CMD_POLL, sizeof(CMD_POLL));
+    if (this->key_0x88_text_sensor_ != nullptr)
+      send_command(CMD_POLL_0x88, sizeof(CMD_POLL_0x88));
+    else
+      send_command(CMD_POLL, sizeof(CMD_POLL));
   }
 }
 
@@ -495,8 +498,10 @@ void PanasonicACWLAN::handle_packet() {
   {
     ESP_LOGD(TAG, "Received query response");
 
-    if (this->rx_buffer_.size() != 125) {
-      ESP_LOGW(TAG, "Received invalid query response");
+    // 125 bytes = standard poll; 129 bytes = poll with key 0x88 appended (see CMD_POLL_0x88).
+    // The first poll after the handshake is always the standard one, so both sizes occur.
+    if (this->rx_buffer_.size() != 125 && this->rx_buffer_.size() != 129) {
+      ESP_LOGW(TAG, "Received invalid query response (size %u)", (unsigned) this->rx_buffer_.size());
       return;
     }
 
@@ -562,6 +567,10 @@ void PanasonicACWLAN::handle_packet() {
         error_code += (char) b;
     }
     update_error_code(error_code);
+
+    // Key 0x88: "00 88 01 VV" at bytes 124-127, after the 0x86 block and before the checksum.
+    if (this->rx_buffer_.size() == 129 && this->rx_buffer_[125] == 0x88 && this->rx_buffer_[126] == 0x01)
+      update_key_0x88(this->rx_buffer_[127]);
 
     // climate::ClimateAction action = determine_action(); // Determine the current action of the AC
     // this->action = action;
@@ -977,6 +986,19 @@ void PanasonicACWLAN::on_mild_dry_change(bool state) {
   // }
 
   // send_set_command();
+}
+
+// Publishes key 0x88 as two hex digits ("42"), only when the value changes.
+void PanasonicACWLAN::update_key_0x88(uint8_t val) {
+  if (this->key_0x88_text_sensor_ == nullptr)
+    return;
+  char buf[3];
+  snprintf(buf, sizeof(buf), "%02X", val);
+  if (this->key_0x88_state_ == buf)
+    return;
+  this->key_0x88_state_ = buf;
+  ESP_LOGD(TAG, "Key 0x88 changed to %s", buf);
+  this->key_0x88_text_sensor_->publish_state(this->key_0x88_state_);
 }
 
 }  // namespace WLAN

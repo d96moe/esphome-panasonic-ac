@@ -38,6 +38,8 @@ class PanasonicACWLAN : public PanasonicAC {
   void setup() override;
   void loop() override;
 
+  void set_key_0x88_text_sensor(text_sensor::TextSensor *sensor) { this->key_0x88_text_sensor_ = sensor; }
+
  protected:
   ACState state_ = ACState::Initializing;  // Stores the internal state of the AC, used during initialization
 
@@ -73,6 +75,10 @@ class PanasonicACWLAN : public PanasonicAC {
   void handle_resend();
 
   void set_value(uint8_t key, uint8_t value);
+
+  text_sensor::TextSensor *key_0x88_text_sensor_ = nullptr;  // Undocumented key 0x88, hex "VV" (opt-in)
+  std::string key_0x88_state_;
+  void update_key_0x88(uint8_t val);
 };
 
 }  // namespace WLAN
